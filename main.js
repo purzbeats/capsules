@@ -3,7 +3,6 @@ import {
   EffectComposer, EffectPass, RenderPass,
   BloomEffect, SMAAEffect, SMAAPreset,
   ChromaticAberrationEffect,
-  NoiseEffect, BlendFunction,
 } from 'postprocessing';
 
 // ─── Seed from URL ───
@@ -628,14 +627,7 @@ if (!noFx) {
 
   const smaa = new SMAAEffect({ preset: SMAAPreset.HIGH });
 
-  // Film grain
-  const noise = new NoiseEffect({
-    blendFunction: BlendFunction.SOFT_LIGHT,
-    premultiply: true,
-  });
-  noise.blendMode.opacity.value = 0.12;
-
-  composer.addPass(new EffectPass(camera, bloom, noise, smaa));
+  composer.addPass(new EffectPass(camera, bloom, smaa));
   composer.addPass(new EffectPass(camera, chromaticAberration));
 }
 
