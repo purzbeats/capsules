@@ -7,10 +7,14 @@ import {
 } from 'postprocessing';
 
 // ─── Seed from URL ───
-const urlSeed = new URLSearchParams(window.location.search).get('seed');
+const urlParams = new URLSearchParams(window.location.search);
+const urlSeed = urlParams.get('seed');
 const SEED = urlSeed ? parseInt(urlSeed) : Math.floor(Math.random() * 99999);
-// Update URL without reload
-if (!urlSeed) history.replaceState(null, '', `?seed=${SEED}`);
+// Update URL preserving existing params
+if (!urlSeed) {
+  urlParams.set('seed', SEED);
+  history.replaceState(null, '', `?${urlParams.toString()}`);
+}
 
 // Seeded PRNG
 let seed = SEED;
@@ -120,8 +124,9 @@ const backdrop = new THREE.Mesh(
 backdrop.position.z = -5;
 scene.add(backdrop);
 
-// ─── Lighting ───
-scene.add(new THREE.AmbientLight('#ffe8f0', 1.0));
+// ─── Lighting (adjusted for dark mode after palette selection below) ───
+const ambient = new THREE.AmbientLight('#ffe8f0', 1.0);
+scene.add(ambient);
 
 const key = new THREE.DirectionalLight('#fff0f6', 0.9);
 key.position.set(3, 6, 15);
@@ -283,16 +288,75 @@ if (urlPalette && PALETTES[urlPalette]) {
   activePaletteName = paletteNames[paletteSeed];
 }
 
-const palette = PALETTES[activePaletteName];
+// ─── Dark mode: ?dark transforms any palette into a night version ───
+const isDark = new URLSearchParams(window.location.search).has('dark');
+
+function shiftColor(hex, lightness, saturation) {
+  const c = new THREE.Color(hex);
+  const hsl = {};
+  c.getHSL(hsl);
+  hsl.l = Math.max(0, Math.min(1, hsl.l * lightness));
+  hsl.s = Math.min(1, hsl.s * saturation);
+  c.setHSL(hsl.h, hsl.s, hsl.l);
+  return '#' + c.getHexString();
+}
+
+function tintBlack(hex, tintAmount) {
+  // Near-black with just a whisper of the original hue
+  const c = new THREE.Color(hex);
+  const hsl = {};
+  c.getHSL(hsl);
+  c.setHSL(hsl.h, hsl.s * 0.4, tintAmount);
+  return '#' + c.getHexString();
+}
+
+function transformPaletteDark(p) {
+  return {
+    bg: '#050508',                           // pure ink
+    attenuation: shiftColor(p.attenuation, 0.2, 1.5),
+    backdrop: p.backdrop.map(s => ({
+      t: s.t,
+      c: tintBlack(s.c, 0.03 + 0.02 * s.t) // inky black backdrop
+    })),
+    ramps: p.ramps.map(ramp =>
+      ramp.map(stop => ({
+        t: stop.t,
+        c: stop.t > 0.2 && stop.t < 0.8
+          ? shiftColor(stop.c, 0.5, 1.5)    // midpoints: saturated glow
+          : shiftColor(stop.c, 0.08, 1.3)   // endpoints: near-black
+      }))
+    ),
+  };
+}
+
+const rawPalette = PALETTES[activePaletteName];
+const palette = isDark ? transformPaletteDark(rawPalette) : rawPalette;
 const ramps = palette.ramps;
 
 // Apply palette to scene
 scene.background = new THREE.Color(palette.bg);
-backdrop.material.map = createBackdropTexture(palette.backdrop);
+if (isDark) {
+  // Override backdrop to solid near-black — no grey bleeding through transmission
+  backdrop.material.map = null;
+  backdrop.material.color = new THREE.Color(palette.bg);
+} else {
+  backdrop.material.map = createBackdropTexture(palette.backdrop);
+}
 backdrop.material.needsUpdate = true;
 
-// Update URL to show both
-const urlParams = new URLSearchParams(window.location.search);
+// Dark mode lighting
+if (isDark) {
+  ambient.intensity = 0.12;
+  ambient.color.set('#0a0810');
+  key.intensity = 0.4;
+  key.color.set('#a080c0');
+  fill.intensity = 0.15;
+  fill.color.set('#302060');
+  rim.intensity = 0.5;           // stronger rim for edge glow in the dark
+  rim.color.set('#6848a0');
+}
+
+// Update URL to show palette
 if (!urlParams.has('palette')) urlParams.set('palette', activePaletteName);
 history.replaceState(null, '', `?${urlParams.toString()}`);
 
@@ -368,7 +432,7 @@ function createGlassMat() {
     color: '#ffffff',
     metalness: 0.0,
     roughness: 0.42,
-    transmission: 0.68,
+    transmission: isDark ? 0.3 : 0.68,
     thickness: 2.0,
     ior: 1.4,
     envMapIntensity: 0.2,
@@ -380,8 +444,10 @@ function createGlassMat() {
     depthWrite: true,
     attenuationColor: new THREE.Color(palette.attenuation),
     attenuationDistance: 2.0,
-    specularIntensity: 0.02,
-    specularColor: new THREE.Color('#f8d0e0'),
+    specularIntensity: isDark ? 0.15 : 0.02,
+    specularColor: new THREE.Color(isDark ? '#ffffff' : '#f8d0e0'),
+    emissive: isDark ? new THREE.Color(palette.attenuation) : new THREE.Color('#000000'),
+    emissiveIntensity: isDark ? 0.3 : 0,
   });
 
   mat.onBeforeCompile = (shader) => {
@@ -546,8 +612,8 @@ if (!noFx) {
 
   // Bloom
   const bloom = new BloomEffect({
-    intensity: 0.4,
-    luminanceThreshold: 0.7,
+    intensity: isDark ? 0.8 : 0.4,
+    luminanceThreshold: isDark ? 0.3 : 0.7,
     luminanceSmoothing: 0.3,
     mipmapBlur: true,
   });
@@ -604,7 +670,7 @@ function loop() {
 loop();
 
 const infoEl = document.getElementById('info');
-if (infoEl) infoEl.textContent = `seed: ${SEED} — palette: ${activePaletteName}`;
+if (infoEl) infoEl.textContent = `seed: ${SEED} — palette: ${activePaletteName}${isDark ? ' (dark)' : ''}`;
 
 // ─── Randomize ───
 function randomize() {
