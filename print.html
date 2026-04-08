@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>10 PRINT Capsules — Explorer</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { overflow: hidden; background: #000; font-family: system-ui, -apple-system, sans-serif; display: flex; }
+
+  #sidebar {
+    width: 280px; min-width: 280px; height: 100vh;
+    background: rgba(22,14,20,0.95); backdrop-filter: blur(12px);
+    border-right: 1px solid rgba(255,255,255,0.08);
+    padding: 24px 20px; overflow-y: auto;
+    color: #f0e0ec; z-index: 10;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  #sidebar h1 { font-size: 14px; font-weight: 600; color: #fff; margin-bottom: 4px; }
+  #sidebar .sub { font-size: 11px; color: rgba(255,255,255,0.4); margin-bottom: 16px; }
+  .section { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: rgba(255,255,255,0.3); margin-top: 14px; margin-bottom: 8px; }
+  .control { margin-bottom: 10px; }
+  .control label {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 11px; color: rgba(255,255,255,0.55); margin-bottom: 4px;
+  }
+  .control label span { color: rgba(255,255,255,0.85); font-variant-numeric: tabular-nums; font-size: 11px; }
+  .control input[type="range"] {
+    width: 100%; height: 3px; -webkit-appearance: none; appearance: none;
+    background: rgba(255,255,255,0.12); border-radius: 2px; outline: none;
+  }
+  .control input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 12px; height: 12px;
+    background: #f088b8; border-radius: 50%; cursor: pointer;
+  }
+  .control input[type="text"] {
+    width: 100%; padding: 5px 8px; background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1); border-radius: 6px;
+    color: #fff; font: 12px monospace; outline: none;
+  }
+  .control input[type="text"]:focus { border-color: #f088b8; }
+  .control select {
+    width: 100%; padding: 5px 8px; background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1); border-radius: 6px;
+    color: #fff; font: 12px system-ui; outline: none; cursor: pointer;
+  }
+  .control select option { background: #1e0e1c; color: #fff; }
+  .btn-row { display: flex; gap: 6px; margin-top: 6px; }
+  .btn {
+    flex: 1; padding: 7px 0; border: none; border-radius: 6px;
+    font: 11px/1 system-ui; cursor: pointer; transition: background 0.15s;
+  }
+  .btn-primary { background: #f088b8; color: #fff; }
+  .btn-primary:hover { background: #e070a8; }
+  .btn-secondary { background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.7); }
+  .btn-secondary:hover { background: rgba(255,255,255,0.14); }
+  .shortcut { font-size: 10px; color: rgba(255,255,255,0.25); margin-top: auto; padding-top: 16px; line-height: 1.6; }
+  .shortcut kbd { background: rgba(255,255,255,0.08); padding: 1px 5px; border-radius: 3px; font-family: monospace; }
+
+  #canvas-wrap { flex: 1; height: 100vh; position: relative; }
+  #canvas-wrap canvas { width: 100%; height: 100%; display: block; }
+  #seed-display {
+    position: absolute; bottom: 12px; left: 12px;
+    color: rgba(255,255,255,0.4); font: 11px/1.4 monospace; pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <h1>10 PRINT Explorer</h1>
+  <div class="sub">Grid-walk capsule painter</div>
+
+  <div class="section">Seed</div>
+  <div class="control">
+    <input type="text" id="s-seed" value="42">
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-secondary" id="btn-random">Random</button>
+  </div>
+
+  <div class="section">Mode</div>
+  <div class="control">
+    <select id="s-mode">
+      <option value="lines">Lines</option>
+      <option value="order">Order</option>
+      <option value="tech">Tech</option>
+      <option value="love">Love</option>
+      <option value="scrawl">Scrawl</option>
+    </select>
+  </div>
+
+  <div class="section">Grid</div>
+  <div class="control">
+    <label>Columns <span id="v-cols"></span></label>
+    <input type="range" id="s-cols" min="6" max="40" step="1" value="28">
+  </div>
+  <div class="control">
+    <label>Spacing <span id="v-spacing"></span></label>
+    <input type="range" id="s-spacing" min="0.4" max="3.0" step="0.05" value="1.50">
+  </div>
+  <div class="control">
+    <label>Radius <span id="v-radius"></span></label>
+    <input type="range" id="s-radius" min="0.02" max="0.6" step="0.01" value="0.06">
+  </div>
+
+  <div class="section">Layers</div>
+  <div class="control">
+    <label>Depth layers <span id="v-layers"></span></label>
+    <input type="range" id="s-layers" min="1" max="4" step="1" value="1">
+  </div>
+
+  <div class="section">Weights</div>
+  <div class="control">
+    <label>Weight 1 <span id="v-weight1"></span></label>
+    <input type="range" id="s-weight1" min="0.1" max="3.0" step="0.05" value="0.50">
+  </div>
+  <div class="control">
+    <label>Weight 2 <span id="v-weight2"></span></label>
+    <input type="range" id="s-weight2" min="0.1" max="3.0" step="0.05" value="1.00">
+  </div>
+  <div class="control">
+    <label>Weight 3 <span id="v-weight3"></span></label>
+    <input type="range" id="s-weight3" min="0.1" max="3.0" step="0.05" value="1.50">
+  </div>
+  <div class="control">
+    <label>Weight 4 <span id="v-weight4"></span></label>
+    <input type="range" id="s-weight4" min="0.1" max="3.0" step="0.05" value="2.00">
+  </div>
+
+  <div class="shortcut">
+    <kbd>Space</kbd> Random seed<br>
+    <kbd>S</kbd> Toggle sidebar
+  </div>
+</div>
+
+<div id="canvas-wrap">
+  <div id="seed-display"></div>
+</div>
+
+<script type="module" src="/print.js"></script>
+</body>
+</html>
