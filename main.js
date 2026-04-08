@@ -630,6 +630,10 @@ function saveScreenshot() {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'r' || e.key === 'R') randomize();
   if (e.key === 's' || e.key === 'S') saveScreenshot();
+  if (e.key === 'h' || e.key === 'H') {
+    const els = document.querySelectorAll('#info, #rand-btn');
+    els.forEach(el => el.style.display = el.style.display === 'none' ? '' : 'none');
+  }
 });
 
 // ─── Resize ───
